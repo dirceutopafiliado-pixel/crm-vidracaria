@@ -111,7 +111,14 @@ export default function App() {
   return <div className="app-shell">
     {menu && <button className="mobile-scrim" type="button" aria-label="Fechar menu" onClick={() => setMenu(false)} />}
     <aside id="sidebar" className={`sidebar${menu ? ' sidebar-open' : ''}`}>
-      <div className="brand"><span className="brand-icon"><Icon name="logo" size={23} /></span><div><strong>Vidraçaria <span>Minas</span></strong><small>CRM PARA VIDRAÇARIAS</small></div><button className="icon-button mobile-only sidebar-close" aria-label="Fechar menu" onClick={() => setMenu(false)}><Icon name="x" /></button></div>
+      <div className="brand">
+        <img src={`${import.meta.env.BASE_URL}images/vidracaria-minas-logo.png`} alt="" width={48} height={48} className="size-12 shrink-0 object-contain" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="text-[10px] font-bold uppercase leading-none tracking-[0.14em] text-[var(--sidebar-text)]">Vidraçaria</span>
+          <span className="text-2xl font-extrabold leading-none tracking-tight text-[var(--accent)]">Minas</span>
+        </div>
+        <button className="icon-button mobile-only sidebar-close shrink-0" aria-label="Fechar menu" onClick={() => setMenu(false)}><Icon name="x" /></button>
+      </div>
       <nav className="navigation" aria-label="Menu principal">
         <p>ÁREA DE TRABALHO</p>
         <button type="button" className={`nav-item${isOrders ? ' active' : ''}`} aria-current={isOrders ? 'page' : undefined} onClick={() => navigate('orders')}><Icon name="board" /> Ordens de serviço</button>
