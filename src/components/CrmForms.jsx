@@ -31,19 +31,76 @@ function Actions({ onClose, label, onDelete, link }) {
   </div>
 }
 
-export function ContactForm({ initial, onSave, onClose, onDelete, storageError }) {
+const ufs = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ')
+const contactLabels = {
+  cliente: ['Serviço de interesse', 'Ex.: Box e espelho sob medida', 'Condições combinadas', 'Ex.: Entrada na aprovação e saldo na instalação'],
+  parceiro: ['Especialidade ou serviço prestado', 'Ex.: Arquitetura ou instalação de vidros', 'Condições da parceria', 'Ex.: Valor por visita, comissão ou área atendida'],
+  fornecedor: ['Materiais ou produtos fornecidos', 'Ex.: Vidro temperado, perfis e ferragens', 'Condições comerciais', 'Ex.: Prazos de entrega, pagamento ou pedido mínimo'],
+}
+
+export function ContactForm({ initial, onSave, onClose, onDelete, storageError, orders, onOpenOrder }) {
   const [draft, setDraft] = useState(initial)
-  const update = ({ target }) => setDraft((prev) => ({ ...prev, [target.name]: target.value }))
-  return <Dialog title={draft.id ? 'Editar contato' : 'Novo contato'} subtitle="Cadastre clientes, parceiros e fornecedores." onClose={onClose}>
-    <form onSubmit={(event) => { event.preventDefault(); if (draft.name.trim()) onSave({ ...draft, name: draft.name.trim(), phone: draft.phone.trim(), email: draft.email.trim() }) }}>
+  const isCompany = draft.personType === 'pj'
+  const [specialty, specialtyExample, terms, termsExample] = contactLabels[draft.category] ?? contactLabels.cliente
+  const update = ({ target: { name, value } }) => setDraft((prev) => ({ ...prev, [name]: value }))
+  const text = (name, label, { placeholder, maxLength = 100, full, ...props } = {}) => <Field full={full} label={label}><input name={name} value={draft[name] ?? ''} onChange={update} maxLength={maxLength} placeholder={placeholder} {...props} /></Field>
+
+  function submit(event) {
+    event.preventDefault()
+    if (!draft.name.trim()) return
+    const cleaned = Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, typeof value === 'string' ? value.trim() : value]))
+    onSave(cleaned)
+  }
+
+  return <Dialog title={draft.id ? draft.name : 'Novo contato'} subtitle={draft.id ? `${categories[draft.category]} · Ficha de cadastro` : 'Preencha o nome e os dados que quiser registrar.'} onClose={onClose}>
+    <form onSubmit={submit}>
       {storageError && <p role="alert" className="storage-warning">{storageError}</p>}
-      <div className="form-grid">
-        <Field full label="Nome *"><input autoFocus name="name" value={draft.name} onChange={update} required maxLength={100} pattern=".*\S.*" placeholder="Ex.: Maria Silva" /></Field>
-        <Field label="Tipo de contato"><select name="category" value={draft.category} onChange={update}>{Object.entries(categories).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
-        <Field label="WhatsApp com DDD"><input name="phone" type="tel" value={draft.phone} onChange={update} maxLength={28} placeholder="(11) 99999-9999" /></Field>
-        <Field full label="E-mail"><input name="email" type="email" value={draft.email} onChange={update} maxLength={150} placeholder="nome@exemplo.com" /></Field>
-        <Field full label="Observações"><textarea name="notes" value={draft.notes} onChange={update} maxLength={1200} rows={3} /></Field>
-      </div>
+      {draft.demo && <p className="demo-banner"><span className="badge demo-badge">Exemplo</span> Os dados desta ficha são fictícios, inclusive o telefone e o documento.</p>}
+      <section className="form-section contact-section" aria-labelledby="contact-identity">
+        <h3 id="contact-identity">Identificação</h3>
+        <div className="form-grid">
+          <Field label="Categoria"><select name="category" value={draft.category} onChange={update}>{Object.entries(categories).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
+          <Field label="Tipo de pessoa"><select name="personType" value={draft.personType} onChange={update}><option value="pf">Pessoa física</option><option value="pj">Pessoa jurídica</option></select></Field>
+          {text('name', isCompany ? 'Razão social *' : 'Nome completo *', { full: true, autoFocus: true, required: true, pattern: '.*\\S.*', placeholder: isCompany ? 'Ex.: Vidros da Serra Ltda.' : 'Ex.: Maria Silva' })}
+          {isCompany && text('tradeName', 'Nome fantasia')}
+          {text('document', isCompany ? 'CNPJ' : 'CPF', { maxLength: 22, placeholder: isCompany ? '00.000.000/0000-00' : '000.000.000-00' })}
+          {isCompany && text('contactPerson', 'Responsável pelo contato')}
+          {isCompany && text('role', 'Cargo ou função')}
+        </div>
+      </section>
+      <section className="form-section contact-section" aria-labelledby="contact-channels">
+        <h3 id="contact-channels">Canais de contato</h3>
+        <div className="form-grid">
+          {text('phone', 'WhatsApp com DDD', { type: 'tel', maxLength: 28, placeholder: '(31) 99999-9999' })}
+          {text('alternatePhone', 'Telefone adicional', { type: 'tel', maxLength: 28 })}
+          {text('email', 'E-mail', { type: 'email', maxLength: 150, full: !isCompany, placeholder: 'nome@exemplo.com' })}
+          {isCompany && text('website', 'Site ou rede social', { maxLength: 200, placeholder: 'Ex.: empresa.com.br' })}
+        </div>
+      </section>
+      <section className="form-section contact-section" aria-labelledby="contact-address">
+        <h3 id="contact-address">Endereço</h3>
+        <div className="form-grid">
+          {text('postalCode', 'CEP', { inputMode: 'numeric', maxLength: 9, placeholder: '00000-000' })}
+          {text('streetNumber', 'Número', { maxLength: 15, placeholder: 'Ex.: 120 ou S/N' })}
+          {text('street', 'Rua, avenida ou logradouro', { maxLength: 150, full: true })}
+          {text('complement', 'Complemento')}
+          {text('district', 'Bairro')}
+          {text('city', 'Cidade')}
+          <Field label="UF"><select name="state" value={draft.state} onChange={update}><option value="">Selecione</option>{ufs.map((uf) => <option key={uf}>{uf}</option>)}</select></Field>
+        </div>
+      </section>
+      <section className="form-section contact-section" aria-labelledby="contact-business">
+        <h3 id="contact-business">Detalhes do relacionamento</h3>
+        <div className="form-grid">
+          {text('specialty', specialty, { full: true, maxLength: 180, placeholder: specialtyExample })}
+          <Field full label={terms}><textarea name="commercialTerms" value={draft.commercialTerms} onChange={update} maxLength={1200} rows={2} placeholder={termsExample} /></Field>
+          <Field full label="Observações"><textarea name="notes" value={draft.notes} onChange={update} maxLength={1200} rows={3} /></Field>
+        </div>
+      </section>
+      {initial.id && <section className="form-section contact-section" aria-labelledby="contact-orders">
+        <h3 id="contact-orders">Ordens de serviço vinculadas</h3>
+        {orders.length ? <ul className="contact-orders">{orders.map((order) => <li key={order.id}><button type="button" className="table-title" onClick={() => onOpenOrder(order)}>#{order.number} · {order.title}</button><span className="badge">{stages.find((stage) => stage.id === order.stage)?.label ?? 'Sem etapa'}</span></li>)}</ul> : <p className="form-hint">Nenhuma ordem vinculada. Você pode selecionar este contato ao preencher uma ordem de serviço.</p>}
+      </section>}
       <Actions onClose={onClose} onDelete={onDelete} label="Salvar contato" />
     </form>
   </Dialog>

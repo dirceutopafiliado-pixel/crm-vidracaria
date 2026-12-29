@@ -71,11 +71,21 @@ export function OrdersList({ orders, contacts, onEdit }) {
   </tbody></table></div>
 }
 
+const contactTones = { cliente: 'green', parceiro: 'violet', fornecedor: 'amber' }
+
 export function ContactsList({ contacts, onEdit, onNewOrder }) {
-  return <div className="table-wrap"><table><thead><tr><th>Nome</th><th>Categoria</th><th>WhatsApp</th><th>E-mail</th><th>Ações</th></tr></thead><tbody>
+  return <div className="table-wrap"><table className="contacts-table"><thead><tr><th scope="col">Contato</th><th scope="col">Categoria</th><th scope="col">Telefone e e-mail</th><th scope="col">Cidade</th><th scope="col">Ações</th></tr></thead><tbody>
     {contacts.map((contact) => {
-      const link = whatsappLink(contact.phone)
-      return <tr key={contact.id}><td><div className="table-contact"><Avatar contact={contact} /><button className="table-title" onClick={() => onEdit(contact)}>{contact.name}</button></div></td><td><span className="badge">{categories[contact.category]}</span></td><td>{link ? <a className="whatsapp" href={link} target="_blank" rel="noopener noreferrer">{contact.phone}</a> : contact.phone || '—'}</td><td>{contact.email || '—'}</td><td><div className="row-actions"><button className="icon-button" onClick={() => onEdit(contact)} aria-label={`Editar ${contact.name}`}><Icon name="edit" size={17} /></button>{link && <a className="icon-button whatsapp" href={link} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${contact.name}`}><Icon name="whatsapp" size={19} /></a>}{contact.category === 'cliente' && <button className="icon-button" onClick={() => onNewOrder('lead', contact.id)} aria-label={`Nova ordem para ${contact.name}`}><Icon name="plus" size={18} /></button>}</div></td></tr>
+      const link = contact.demo ? '' : whatsappLink(contact.phone)
+      const location = [contact.city, contact.state].filter(Boolean).join(' / ')
+      const description = contact.personType === 'pj' ? [contact.tradeName, contact.contactPerson].filter(Boolean).join(' · ') : contact.specialty
+      return <tr key={contact.id}>
+        <td><div className="table-contact"><Avatar contact={contact} /><div className="contact-summary"><button type="button" className="table-title" onClick={() => onEdit(contact)}>{contact.name}</button>{contact.demo && <span className="badge demo-badge">Exemplo</span>}{description && <span className="muted block">{description}</span>}</div></div></td>
+        <td><span className="badge contact-category" data-tone={contactTones[contact.category]}>{categories[contact.category]}</span></td>
+        <td className="contact-channels">{link ? <a className="whatsapp" href={link} target="_blank" rel="noopener noreferrer">{contact.phone}</a> : contact.phone || contact.alternatePhone}{contact.email && <span className="muted block">{contact.email}</span>}{!contact.phone && !contact.alternatePhone && !contact.email && '—'}</td>
+        <td>{location || '—'}</td>
+        <td><div className="row-actions"><button type="button" className="icon-button" title="Abrir ficha" onClick={() => onEdit(contact)} aria-label={`Abrir ficha de ${contact.name}`}><Icon name="edit" size={17} /></button><button type="button" className="icon-button" title="Criar ordem vinculada" onClick={() => onNewOrder('lead', contact.id, contact.category)} aria-label={`Criar ordem vinculada a ${contact.name}`}><Icon name="plus" size={18} /></button></div></td>
+      </tr>
     })}
   </tbody></table></div>
 }

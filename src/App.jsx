@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { blankContact, blankOrder, categories, historyDate, loadCrm, normalize, stages, storageKey, uid } from './crm.js'
+import { blankContact, blankOrder, categories, historyDate, loadCrm, normalize, stages, storageKey, uid, withContactExamples } from './crm.js'
 import { Icon } from './components/Icons.jsx'
 import { ContactForm, Dialog, OrderForm } from './components/CrmForms.jsx'
 import { Board, ContactsList, Empty, OrdersList, Stats } from './components/Workspace.jsx'
@@ -52,10 +52,16 @@ export default function App() {
     return true
   }
 
-  const newOrder = (stage, contactId) => setModal({ type: 'order', item: blankOrder(stage, contactId) })
+  const newOrder = (stage, id, category = 'cliente') => {
+    const item = blankOrder(stage, category === 'cliente' ? id : '')
+    if (category === 'parceiro') item.partnerId = id
+    if (category === 'fornecedor') item.supplierId = id
+    setModal({ type: 'order', item })
+  }
   const editOrder = (item) => setModal({ type: 'order', item })
   const editContact = (item) => setModal({ type: 'contact', item })
-  const newContact = () => editContact(blankContact())
+  const newContact = () => editContact(blankContact(!isOrders && filter !== 'all' ? filter : 'cliente'))
+  const contactAction = filter === 'parceiro' ? 'Novo parceiro' : filter === 'fornecedor' ? 'Novo fornecedor' : filter === 'cliente' ? 'Novo cliente' : 'Novo contato'
   const linked = (order, id) => [order.contactId, order.partnerId, order.supplierId].includes(id)
 
   function saveOrder(item) {
@@ -98,15 +104,24 @@ export default function App() {
   const contactsById = new Map(data.contacts.map((contact) => [contact.id, contact]))
   const term = normalize(query)
   const foundOrders = data.orders.filter((order) => (filter === 'all' || order.stage === filter) && normalize([order.title, `#${order.number}`, contactsById.get(order.contactId)?.name].join(' ')).includes(term))
-  const foundContacts = data.contacts.filter((contact) => (filter === 'all' || contact.category === filter) && normalize([contact.name, contact.phone, contact.email, contact.phone.replace(/\D/g, '')].join(' ')).includes(term))
+  const contactGroups = [['all', 'Todos'], ['cliente', 'Clientes'], ['parceiro', 'Parceiros'], ['fornecedor', 'Fornecedores']]
+  const foundContacts = data.contacts.filter((contact) => {
+    if (filter !== 'all' && contact.category !== filter) return false
+    const fields = [contact.name, contact.tradeName, contact.contactPerson, contact.phone, contact.alternatePhone, contact.email, contact.document, contact.city, contact.state, contact.specialty]
+    fields.push(String(contact.phone ?? '').replace(/\D/g, ''), String(contact.alternatePhone ?? '').replace(/\D/g, ''), String(contact.document ?? '').replace(/\D/g, ''))
+    return normalize(fields.join(' ')).includes(term)
+  })
   const visibleStages = stages.filter((stage) => filter === 'all' || stage.id === filter)
+  const sampleContacts = isOrders ? data.contacts : withContactExamples(data.contacts)
 
   function navigate(next) { setView(next); setMenu(false); if (next !== view) { setQuery(''); setFilter('all') } }
   function resetFilters() { setQuery(''); setFilter('all') }
+  function addExamples() {
+    if (save({ ...data, contacts: sampleContacts }, 'Contatos de exemplo adicionados.')) resetFilters()
+  }
 
   const filtered = Boolean(term || filter !== 'all')
   const activity = data.orders.flatMap((order) => order.history.map((entry) => ({ ...entry, order }))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8)
-  const filters = isOrders ? stages.map(({ id, label }) => [id, label]) : Object.entries(categories)
 
   return <div className="app-shell">
     {menu && <button className="mobile-scrim" type="button" aria-label="Fechar menu" onClick={() => setMenu(false)} />}
@@ -134,27 +149,35 @@ export default function App() {
       </header>
 
       <main className="content">
-        <div className="page-heading"><div><p className="eyebrow"><span aria-hidden="true" /> {isOrders ? 'VISÃO GERAL' : 'RELACIONAMENTOS'}</p><h1>{isOrders ? 'Ordens de serviço' : 'Contatos'}</h1><p>{isOrders ? 'Acompanhe cada serviço, do primeiro contato à aprovação.' : 'Organize seus clientes, parceiros e fornecedores em um só lugar.'}</p></div><button className="button primary page-action" type="button" onClick={() => isOrders ? newOrder() : newContact()}><Icon name="plus" size={19} /> {isOrders ? 'Nova ordem' : 'Novo contato'}</button></div>
+        <div className="page-heading">
+          <div><p className="eyebrow"><span aria-hidden="true" /> {isOrders ? 'VISÃO GERAL' : 'RELACIONAMENTOS'}</p><h1>{isOrders ? 'Ordens de serviço' : 'Contatos'}</h1><p>{isOrders ? 'Acompanhe cada serviço, do primeiro contato à aprovação.' : 'Consulte as fichas de clientes, parceiros e fornecedores e vincule-os às ordens de serviço.'}</p></div>
+          <button className="button primary page-action" type="button" onClick={() => isOrders ? newOrder() : newContact()}><Icon name="plus" size={19} /> {isOrders ? 'Nova ordem' : contactAction}</button>
+        </div>
 
         {storageError && <p role="alert" className="storage-warning">{storageError}</p>}
-        {isOrders && <Stats orders={data.orders} />}
+        {isOrders ? <Stats orders={data.orders} /> : <div className="contact-groups" role="group" aria-label="Filtrar contatos por categoria">
+          {contactGroups.map(([id, label]) => <button type="button" key={id} className="button contact-group" aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}<span className="badge">{id === 'all' ? data.contacts.length : data.contacts.filter((contact) => contact.category === id).length}</span></button>)}
+        </div>}
 
         <section aria-labelledby="workspace-title" className="work-section">
           <div className="toolbar">
-            <div className="section-heading"><h2 id="workspace-title">{isOrders ? 'Pipeline de serviços' : 'Lista de contatos'}</h2><p>{isOrders ? 'Organize seus serviços por etapa' : `${data.contacts.length} ${data.contacts.length === 1 ? 'contato cadastrado' : 'contatos cadastrados'}`}</p></div>
+            <div className="section-heading"><h2 id="workspace-title">{isOrders ? 'Pipeline de serviços' : 'Lista de contatos'}</h2><p>{isOrders ? 'Organize seus serviços por etapa' : `${foundContacts.length} ${foundContacts.length === 1 ? 'contato encontrado' : 'contatos encontrados'}`}</p></div>
             <div className="toolbar-actions">
-              <label className="search-box"><Icon name="search" size={17} /><input ref={searchRef} aria-label={isOrders ? 'Buscar ordens' : 'Buscar contatos'} type="search" placeholder={isOrders ? 'Buscar ordem…' : 'Buscar contato…'} value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-              <label className="filter-box"><Icon name="filter" size={17} /><select aria-label={isOrders ? 'Filtrar por etapa' : 'Filtrar por categoria'} value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">{isOrders ? 'Todas as etapas' : 'Todas as categorias'}</option>{filters.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select><Icon name="chevron" size={14} className="filter-chevron" /></label>
-              {isOrders && <div className="layout-switch" aria-label="Modo de exibição" role="group"><button type="button" aria-label="Exibir quadro" title="Quadro" aria-pressed={layout === 'board'} className="icon-button" onClick={() => setLayout('board')}><Icon name="board" size={17} /></button><button type="button" aria-label="Exibir lista" title="Lista" aria-pressed={layout === 'list'} className="icon-button" onClick={() => setLayout('list')}><Icon name="list" size={18} /></button></div>}
+              <label className="search-box"><Icon name="search" size={17} /><input ref={searchRef} aria-label={isOrders ? 'Buscar ordens' : 'Buscar contatos por nome, telefone, documento ou cidade'} type="search" placeholder={isOrders ? 'Buscar ordem…' : 'Buscar contato…'} value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+              {!isOrders && !initial.error && sampleContacts.length > data.contacts.length && <button type="button" className="button" onClick={addExamples}>Adicionar exemplos</button>}
+              {isOrders && <>
+                <label className="filter-box"><Icon name="filter" size={17} /><select aria-label="Filtrar por etapa" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">Todas as etapas</option>{stages.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select><Icon name="chevron" size={14} className="filter-chevron" /></label>
+                <div className="layout-switch" aria-label="Modo de exibição" role="group"><button type="button" aria-label="Exibir quadro" title="Quadro" aria-pressed={layout === 'board'} className="icon-button" onClick={() => setLayout('board')}><Icon name="board" size={17} /></button><button type="button" aria-label="Exibir lista" title="Lista" aria-pressed={layout === 'list'} className="icon-button" onClick={() => setLayout('list')}><Icon name="list" size={18} /></button></div>
+              </>}
             </div>
           </div>
-          {isOrders ? (layout === 'board' ? <Board orders={foundOrders} contacts={contactsById} visibleStages={visibleStages} onEdit={editOrder} onNew={newOrder} onMove={moveOrder} /> : foundOrders.length ? <OrdersList orders={foundOrders} contacts={contactsById} onEdit={editOrder} /> : <Empty icon="inbox" title="Nenhuma ordem encontrada" description={filtered ? 'Tente outra busca ou limpe os filtros.' : 'Crie uma ordem para começar a acompanhar seus serviços.'}><button className="button" type="button" onClick={filtered ? resetFilters : () => newOrder()}>{filtered ? 'Limpar filtros' : 'Nova ordem'}</button></Empty>) : foundContacts.length ? <ContactsList contacts={foundContacts} onEdit={editContact} onNewOrder={newOrder} /> : <Empty icon="users" title="Nenhum contato encontrado" description={filtered ? 'Tente outra busca ou limpe os filtros.' : 'Cadastre seu primeiro contato para começar.'}><button className="button" type="button" onClick={filtered ? resetFilters : newContact}>{filtered ? 'Limpar filtros' : 'Novo contato'}</button></Empty>}
+          {isOrders ? (layout === 'board' ? <Board orders={foundOrders} contacts={contactsById} visibleStages={visibleStages} onEdit={editOrder} onNew={newOrder} onMove={moveOrder} /> : foundOrders.length ? <OrdersList orders={foundOrders} contacts={contactsById} onEdit={editOrder} /> : <Empty icon="inbox" title="Nenhuma ordem encontrada" description={filtered ? 'Tente outra busca ou limpe os filtros.' : 'Crie uma ordem para começar a acompanhar seus serviços.'}><button className="button" type="button" onClick={filtered ? resetFilters : () => newOrder()}>{filtered ? 'Limpar filtros' : 'Nova ordem'}</button></Empty>) : foundContacts.length ? <ContactsList contacts={foundContacts} onEdit={editContact} onNewOrder={newOrder} /> : <Empty icon="users" title="Nenhum contato encontrado" description={term ? 'Tente outra busca ou limpe os filtros.' : 'Cadastre um contato nesta lista para começar.'}><button className="button" type="button" onClick={term ? resetFilters : newContact}>{term ? 'Limpar filtros' : contactAction}</button></Empty>}
         </section>
       </main>
     </div>
 
     {modal?.type === 'order' && <OrderForm key={modal.item.id ?? 'new'} initial={modal.item} contacts={data.contacts} onSave={saveOrder} onClose={close} onDelete={modal.item.id ? () => deleteEntry('order', modal.item) : undefined} storageError={storageError} />}
-    {modal?.type === 'contact' && <ContactForm key={modal.item.id ?? 'new'} initial={modal.item} onSave={saveContact} onClose={close} onDelete={modal.item.id ? () => deleteEntry('contact', modal.item) : undefined} storageError={storageError} />}
+    {modal?.type === 'contact' && <ContactForm key={modal.item.id ?? 'new'} initial={modal.item} onSave={saveContact} onClose={close} onDelete={modal.item.id ? () => deleteEntry('contact', modal.item) : undefined} storageError={storageError} orders={modal.item.id ? data.orders.filter((order) => linked(order, modal.item.id)) : []} onOpenOrder={editOrder} />}
     {modal?.type === 'local' && <Dialog title="Modo local" subtitle="Este CRM funciona sem login e sem banco de dados." onClose={close}><div className="dialog-info"><p>Os dados ficam neste navegador e neste endereço. Não há sincronização entre dispositivos nem cópia na nuvem. Limpar os dados do site pode apagar seus registros.</p><p>Na primeira visita, o CRM mostra dados fictícios que você pode editar ou excluir. Ao abrir o WhatsApp, o envio da mensagem só acontece depois que você confirma no aplicativo.</p></div></Dialog>}
     {modal?.type === 'activity' && <Dialog title="Atividade recente" subtitle="Últimas alterações nas ordens de serviço." onClose={close}><div className="dialog-info">{activity.length ? <ul className="history">{activity.map(({ at, order, text }, index) => <li key={`${order.id}-${index}`}><span><strong>#{order.number} · {order.title}</strong><br />{text}</span><time dateTime={at}>{historyDate(at)}</time></li>)}</ul> : <p>Nenhuma atividade registrada.</p>}</div></Dialog>}
     <div className="toast-region" role="status">{notice && <div className="toast">{notice}</div>}</div>
