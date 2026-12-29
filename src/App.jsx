@@ -111,7 +111,7 @@ export default function App() {
   return <div className="app-shell">
     {menu && <button className="mobile-scrim" type="button" aria-label="Fechar menu" onClick={() => setMenu(false)} />}
     <aside id="sidebar" className={`sidebar${menu ? ' sidebar-open' : ''}`}>
-      <div className="brand"><span className="brand-icon"><Icon name="logo" size={23} /></span><div><strong>Vidra<span>flow</span></strong><small>CRM PARA VIDRAÇARIAS</small></div><button className="icon-button mobile-only sidebar-close" aria-label="Fechar menu" onClick={() => setMenu(false)}><Icon name="x" /></button></div>
+      <div className="brand"><span className="brand-icon"><Icon name="logo" size={23} /></span><div><strong>Vidraçaria <span>Minas</span></strong><small>CRM PARA VIDRAÇARIAS</small></div><button className="icon-button mobile-only sidebar-close" aria-label="Fechar menu" onClick={() => setMenu(false)}><Icon name="x" /></button></div>
       <nav className="navigation" aria-label="Menu principal">
         <p>ÁREA DE TRABALHO</p>
         <button type="button" className={`nav-item${isOrders ? ' active' : ''}`} aria-current={isOrders ? 'page' : undefined} onClick={() => navigate('orders')}><Icon name="board" /> Ordens de serviço</button>

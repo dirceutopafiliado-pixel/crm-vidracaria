@@ -40,7 +40,7 @@ svg { flex: none; }
 .sidebar :focus-visible { outline-color: var(--accent); }
 .brand { display: flex; align-items: center; gap: 11px; padding: 0 8px; color: var(--card); }
 .brand-icon { display: grid; place-items: center; flex: none; width: 39px; height: 39px; border-radius: 12px; color: var(--sidebar-deep); background: linear-gradient(145deg, oklch(0.884 0.131 167), var(--accent)); }
-.brand strong { display: block; font-size: 23px; font-weight: 780; letter-spacing: -0.055em; line-height: 1.05; }
+.brand strong { display: block; font-size: 19px; font-weight: 780; letter-spacing: -0.045em; line-height: 1.15; }
 .brand strong span { color: var(--accent); }
 .brand small { display: block; margin-top: 5px; color: var(--sidebar-muted); font-size: 9px; letter-spacing: 0.12em; font-weight: 700; white-space: nowrap; }
 .navigation { display: grid; gap: 5px; margin-top: 45px; }

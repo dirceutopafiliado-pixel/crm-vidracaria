@@ -1,4 +1,4 @@
-# Vidraflow — CRM para vidraçarias
+# Vidraçaria Minas — CRM para vidraçarias
 
 CRM para organizar contatos, ordens de serviço, medidas e orçamentos. O quadro Kanban permite arrastar ordens entre etapas no computador. No celular, abra a ordem e use o campo **Etapa** para movê-la. A visualização em lista também está disponível.
 
